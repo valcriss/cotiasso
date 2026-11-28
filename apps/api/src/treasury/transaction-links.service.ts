@@ -235,7 +235,7 @@ export class TransactionLinksService {
       where: { id },
       include: { ...transactionInclude, financialAccount: { select: { accountId: true, journalId: true } } },
     });
-    if (!tx) throw new AccountingNotFoundError("Transaction");
+    if (!tx || tx.replacedById !== null) throw new AccountingNotFoundError("Transaction");
     return tx;
   }
 

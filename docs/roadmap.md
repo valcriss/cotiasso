@@ -82,6 +82,7 @@ Le public cible est celui des trésorier·ères bénévoles sans formation compt
 | Règlement + comptes en un geste | Cotisations et subventions : rattacher un règlement et l'enregistrer dans les comptes d'une seule case (mécanismes distincts, enchaînés ; catégorie désignée par rôle) | ADR 0028 (19) |
 | Expert-comptable | Rôle en lecture seule, affichage comptable d'office | ADR 0028 (12) |
 | Sécurité sans jargon | Inscription MFA expliquée ; récupération MFA par commande serveur (sans SQL) ; clôture d'exercice guidée en trois étapes | ADR 0028 (13, 14) |
+| Doublon saisie / banque | Une saisie faite à la main est réunie avec la ligne du relevé : seule celle-ci reste, les comptes prennent sa date et son montant par contrepassation, les rattachements suivent | ADR 0037 |
 
 ### Interface
 

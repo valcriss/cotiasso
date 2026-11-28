@@ -1391,6 +1391,24 @@ export interface ReleaseNotesInfo {
 }
 
 /** Appels de l'API d'administration (utilisateurs, rôles, attributions). Le serveur applique les droits. */
+export interface ReplacementCandidateInfo {
+  id: string;
+  operationDate: string;
+  label: string;
+  amount: string;
+  sameAmount: boolean;
+  accounting: 'NONE' | 'IN_PROGRESS' | 'POSTED';
+}
+
+export interface ReplacementPreviewInfo {
+  blockers: string[];
+  consequences: string[];
+}
+
+export interface ReplacementResultInfo {
+  transaction: TransactionInfo;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AdminApiService {
   private readonly http = inject(HttpClient);
@@ -2325,6 +2343,19 @@ export class AdminApiService {
 
   adjustOperationAmount(transactionId: string, body: AdjustAmountBody): Promise<AdjustAmountResult> {
     return firstValueFrom(this.http.post<AdjustAmountResult>(`/api/transactions/${transactionId}/adjust-amount`, body));
+  }
+
+  /** Lignes de la banque qui peuvent remplacer une saisie faite à la main (ADR 0037). */
+  replacementCandidates(transactionId: string): Promise<ReplacementCandidateInfo[]> {
+    return firstValueFrom(this.http.get<ReplacementCandidateInfo[]>(`/api/transactions/${transactionId}/replacement-candidates`));
+  }
+
+  replacementPreview(transactionId: string, targetId: string): Promise<ReplacementPreviewInfo> {
+    return firstValueFrom(this.http.get<ReplacementPreviewInfo>(`/api/transactions/${transactionId}/replacement-preview`, { params: { targetId } }));
+  }
+
+  replaceTransaction(transactionId: string, targetId: string): Promise<ReplacementResultInfo> {
+    return firstValueFrom(this.http.post<ReplacementResultInfo>(`/api/transactions/${transactionId}/replace`, { targetId }));
   }
 
   recordOperation(body: GuidedOperationBody): Promise<GuidedOperationResult> {

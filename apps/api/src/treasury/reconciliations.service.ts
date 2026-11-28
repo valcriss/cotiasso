@@ -132,6 +132,7 @@ export class ReconciliationsService {
     const rows = await this.prisma.transaction.findMany({
       where: {
         financialAccountId: rec.financialAccountId,
+        replacedById: null,
         OR: [{ reconciliationId: id }, { reconciliationId: null, operationDate: { lte: rec.periodEnd } }],
       },
       include: transactionInclude,
@@ -277,7 +278,7 @@ export class ReconciliationsService {
 
     const [outstanding] = await this.prisma.$queryRaw<{ count: bigint; total: string | null }[]>`
       SELECT count(*) AS count, sum("amount")::text AS total FROM "Transaction"
-      WHERE "financialAccountId" = ${rec.financialAccountId}::uuid AND "reconciliationId" IS NULL AND "operationDate" <= ${rec.periodEnd}`;
+      WHERE "financialAccountId" = ${rec.financialAccountId}::uuid AND "replacedById" IS NULL AND "reconciliationId" IS NULL AND "operationDate" <= ${rec.periodEnd}`;
     const checks = await this.checks(rec, gap);
     return {
       ...base,

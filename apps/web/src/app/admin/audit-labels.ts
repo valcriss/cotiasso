@@ -155,6 +155,7 @@ const ACTION_LABELS: Record<string, string> = {
   'operation.booked': 'Mouvement classé et enregistré',
   'operations.booked-many': 'Plusieurs mouvements enregistrés d’un coup',
   'operation.recorded':"Opération enregistrée (argent reçu ou dépensé)",
+  'transaction.replaced': 'Saisie en double remplacée par la ligne de la banque',
   'operation.corrected': 'Opération corrigée (catégorie, projet ou description)',
   'operation.amount-adjusted': 'Montant d’une opération corrigé par une régularisation',
   'operation-category.created': "Catégorie d'opération créée",

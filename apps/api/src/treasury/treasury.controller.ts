@@ -35,6 +35,7 @@ import {
 } from "./imports.service.js";
 import { ReconciliationsService, type PointableTransaction, type ReconciliationView } from "./reconciliations.service.js";
 import { TransactionLinksService, type EntryCandidate } from "./transaction-links.service.js";
+import { TransactionReplacementService, type ReplacementCandidate, type ReplacementPreview, type ReplacementResult } from "./transaction-replacement.service.js";
 import { TransactionsService, type TransactionView } from "./transactions.service.js";
 import { TransfersService, type TransferView } from "./transfers.service.js";
 
@@ -66,6 +67,7 @@ export class TreasuryController {
     @Inject(TransfersService) private readonly transfers: TransfersService,
     @Inject(ReconciliationsService) private readonly reconciliations: ReconciliationsService,
     @Inject(AuthorizationService) private readonly authz: AuthorizationService,
+    @Inject(TransactionReplacementService) private readonly replacements: TransactionReplacementService,
   ) {}
 
   @RequirePermission("financial-accounts:view")
@@ -177,6 +179,26 @@ export class TreasuryController {
   }
 
   // --- Liaison transaction → écriture et virements internes (ADR 0017) ---
+
+  /** Remplacement d'une saisie en double par la ligne de la banque (ADR 0037) : il peut contrepasser et comptabiliser. */
+  @RequirePermission("transactions:manage", "entries:create", "entries:post")
+  @Get("transactions/:id/replacement-candidates")
+  replacementCandidates(@Param("id", ParseUUIDPipe) id: string): Promise<ReplacementCandidate[]> {
+    return translate(() => this.replacements.candidates(id));
+  }
+
+  @RequirePermission("transactions:manage", "entries:create", "entries:post")
+  @Get("transactions/:id/replacement-preview")
+  replacementPreview(@Param("id", ParseUUIDPipe) id: string, @Query() query: unknown): Promise<ReplacementPreview> {
+    return translate(() => this.replacements.preview(id, query));
+  }
+
+  @RequirePermission("transactions:manage", "entries:create", "entries:post")
+  @HttpCode(HttpStatus.OK)
+  @Post("transactions/:id/replace")
+  replace(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown, @Req() request: AuthenticatedRequest): Promise<ReplacementResult> {
+    return translate(() => this.replacements.replace(id, body, request.auth!.user.id));
+  }
 
   @RequirePermission("transactions:manage", "entries:create")
   @Post("transactions/:id/entry")

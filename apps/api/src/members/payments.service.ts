@@ -93,8 +93,8 @@ export class PaymentsService {
     const input = parse(allocateInput, body);
     const membership = await this.prisma.membership.findUnique({ where: { id: membershipId }, select: { id: true } });
     if (!membership) throw new AccountingNotFoundError("Adhésion");
-    const tx = await this.prisma.transaction.findUnique({ where: { id: input.transactionId }, select: { id: true } });
-    if (!tx) throw new AccountingNotFoundError("Transaction");
+    const tx = await this.prisma.transaction.findUnique({ where: { id: input.transactionId }, select: { id: true, replacedById: true } });
+    if (!tx || tx.replacedById !== null) throw new AccountingNotFoundError("Transaction");
     const created = await this.prisma
       .$transaction(async (db) => {
         const row = await db.paymentAllocation.create({
@@ -156,6 +156,7 @@ export class PaymentsService {
       FROM "Transaction" t JOIN "FinancialAccount" f ON f."id" = t."financialAccountId"
       WHERE ${kind === "PAYMENT" ? Prisma.sql`t."amount" > 0` : Prisma.sql`t."amount" < 0`}
         AND abs(t."amount") > transaction_allocated_total(t."id")
+        AND t."replacedById" IS NULL
       ORDER BY t."operationDate" DESC, t."id" DESC
       LIMIT 50`;
     return rows.map((r) => ({ id: r.id, operationDate: day(r.operationDate), label: r.label, accountName: r.accountName, amount: Money.parse(r.amount).toString(), remaining: Money.parse(r.remaining).toString(), canBook: kind === "PAYMENT" && r.canBook }));

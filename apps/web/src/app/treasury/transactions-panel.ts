@@ -16,6 +16,7 @@ import {
   type FinancialAccountInfo,
   type BulkBookInfo,
   type AdjustAmountResult,
+  type ReplacementResultInfo,
   type GuidedOperationResult,
   type OperationCategoryInfo,
   type ProjectInfo,
@@ -30,6 +31,7 @@ import { Notifier } from '../ui/notifier.service';
 import { ThemeService } from '../theme/theme.service';
 import { BookDialog, type BookDialogData } from './book-dialog';
 import { AdjustAmountDialog, type AdjustAmountDialogData } from './adjust-amount-dialog';
+import { ReplaceDialog, type ReplaceDialogData } from './replace-dialog';
 import { CorrectDialog, type CorrectDialogData } from './correct-dialog';
 import { BulkBookResultDialog, type BulkBookResultData } from './bulk-book-result-dialog';
 import { LinkEntryDialog, type LinkEntryDialogData } from './link-entry-dialog';
@@ -458,6 +460,9 @@ export function periodRange(key: Exclude<PeriodKey, 'all'>, now: Date = new Date
                         @if (canAdjustAmount(item)) {
                           <button mat-menu-item type="button" [attr.aria-label]="'Corriger le montant de ' + item.label" (click)="adjustAmount(item)">Corriger le montant…</button>
                         }
+                        @if (canReplace(item)) {
+                          <button mat-menu-item type="button" [attr.aria-label]="'Réunir ' + item.label + ' avec la ligne de la banque'" (click)="replace(item)">C’est un doublon de la banque…</button>
+                        }
                         @if (canCancelOperation() && item.accounting === 'POSTED' && item.entry && !item.transfer && item.reconciliation?.status !== 'VALIDATED') {
                           <button mat-menu-item class="danger" type="button" [attr.aria-label]="'Annuler l’opération ' + item.label" (click)="cancelOperation(item)">Annuler l’opération</button>
                         }
@@ -486,6 +491,9 @@ export function periodRange(key: Exclude<PeriodKey, 'all'>, now: Date = new Date
                         }
                         @if (canViewDocuments()) {
                           <button mat-menu-item type="button" [attr.aria-label]="'Justificatifs de ' + item.label" (click)="documents(item)">Justificatifs</button>
+                        }
+                        @if (canReplace(item)) {
+                          <button mat-menu-item type="button" [attr.aria-label]="'Réunir ' + item.label + ' avec la ligne de la banque'" (click)="replace(item)">C’est un doublon de la banque…</button>
                         }
                       </mat-menu>
                     }
@@ -576,6 +584,25 @@ export class TransactionsPanel {
   /** Corriger une opération enregistrée : même droit que l'annuler, et seulement si rien ne la fige (virement, vérification bancaire). */
   protected canCorrect(item: TransactionInfo): boolean {
     return this.canLink() && this.canCancelOperation() && item.accounting === 'POSTED' && !!item.entry && !item.transfer && item.reconciliation?.status !== 'VALIDATED' && !this.account().archivedOn;
+  }
+
+  /** Saisie à la main qui figure aussi dans le relevé (ADR 0037) : la ligne de la banque la remplace. */
+  protected canReplace(item: TransactionInfo): boolean {
+    return (
+      this.canLink() && this.canCancelOperation() && item.origin === 'MANUAL' && !item.bankIdentified && !item.transfer &&
+      item.reconciliation?.status !== 'VALIDATED' && !this.account().archivedOn
+    );
+  }
+
+  protected async replace(item: TransactionInfo): Promise<void> {
+    const result = await this.dialogs.open<ReplacementResultInfo, ReplaceDialogData>(ReplaceDialog, {
+      size: 'md',
+      data: { transaction: item, accountName: this.account().name },
+    });
+    if (!result) return;
+    this.notifier.success('Les deux mouvements sont réunis : il ne reste que la ligne de la banque.');
+    await this.search();
+    this.changed.emit();
   }
 
   /** Corriger le montant : on ajoute une régularisation (ADR 0032), ce qui reste possible même après la vérification bancaire. */

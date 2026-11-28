@@ -376,6 +376,30 @@ describe("Demandes de remboursement (ADR 0035, base vierge)", () => {
       expect(await prisma.reimbursementPayment.count({ where: { requestId: id } })).toBe(1);
     });
 
+    it("suit la ligne de la banque qui remplace son paiement saisi à la main, et rien d'autre (ADR 0037)", async () => {
+      const { id } = await submitted(lea, { amount: "13.78" });
+      await call("POST", `/reimbursements/${id}/decision`, claire, { type: "APPROVE" });
+      const paid = await call("POST", `/reimbursements/${id}/process`, tess, { mode: "CREATE", financialAccountId: bankId, date: "2026-03-27", categoryId });
+      expect(paid.statusCode, paid.body).toBe(200);
+      const manualId = paid.json().paid.transactionId as string;
+      // Ligne de la banque : même mouvement, quinze jours plus tôt (identifiant bancaire posé comme le ferait l'import).
+      const line = async (amount: string) =>
+        (await prisma.transaction.create({ data: { financialAccountId: bankId, operationDate: new Date("2026-03-12T00:00:00Z"), amount, label: "VIR BANQUE", origin: "IMPORT", source: "OFX", externalId: randomUUID() } })).id;
+      const wrong = await line("-14.00");
+      const refused = await call("POST", `/transactions/${manualId}/replace`, tess, { targetId: wrong });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().message).toContain("exactement le même montant");
+      expect(await sqlError(`UPDATE "ReimbursementPayment" SET "transactionId" = '${wrong}' WHERE "requestId" = '${id}'`)).toContain("ne se modifie");
+
+      const bankLine = await line("-13.78");
+      const replaced = await call("POST", `/transactions/${manualId}/replace`, tess, { targetId: bankLine });
+      expect(replaced.statusCode, replaced.body).toBe(200);
+      const payment = await prisma.reimbursementPayment.findUniqueOrThrow({ where: { requestId: id } });
+      expect(payment.transactionId).toBe(bankLine);
+      expect((await prisma.treasuryMatch.findFirstOrThrow({ where: { transactionId: bankLine, status: "ACTIVE" } })).entryId).toBe(payment.entryId);
+      expect((await view(id, lea)).status).toBe("PAID");
+    });
+
     it("défait tout si l'enregistrement est refusé : la demande reste à rembourser", async () => {
       const { id } = await submitted(lea, { amount: "15.00" });
       await call("POST", `/reimbursements/${id}/decision`, claire, { type: "APPROVE" });

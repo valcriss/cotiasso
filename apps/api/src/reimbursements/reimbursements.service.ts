@@ -353,7 +353,7 @@ export class ReimbursementsService {
   async candidates(id: string): Promise<{ id: string; label: string; date: string; accountName: string; booked: boolean }[]> {
     const request = await this.load(id);
     const rows = await this.prisma.transaction.findMany({
-      where: { amount: request.amount.negated(), reimbursementPayment: null, transferOut: null, transferIn: null },
+      where: { replacedById: null, amount: request.amount.negated(), reimbursementPayment: null, transferOut: null, transferIn: null },
       include: { financialAccount: { select: { name: true } }, matches: { where: { status: "ACTIVE" }, select: { id: true } } },
       orderBy: [{ operationDate: "desc" }, { id: "asc" }],
       take: 50,

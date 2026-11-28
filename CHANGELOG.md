@@ -6,6 +6,16 @@ Une section par version, la plus récente en premier : `## <version> — <date>`
 
 Les sections 1.0.0 à 1.0.2 ont été reconstituées à partir de l'historique git et des étiquettes de version.
 
+## Non publié
+
+### Nouveautés
+
+- Vous avez saisi un mouvement à la main et il figure aussi dans le relevé de la banque, à une autre date ? Dans le menu de la saisie, « C’est un doublon de la banque… » réunit les deux : seule la ligne de la banque reste sur le compte, avec sa date et son montant. Ce qui va se passer est montré avant de confirmer. Si la saisie était enregistrée dans les comptes, une écriture inverse l’annule et une nouvelle écriture est enregistrée à la date de la banque : rien n’est effacé. Les pièces jointes, règlements de cotisations, versements de subvention et remboursements suivent. La réunion est définitive et demande le droit de comptabiliser.
+
+### À savoir avant de mettre à jour
+
+- Une migration de la base est appliquée automatiquement. Aucune nouvelle variable de configuration.
+
 ## 1.0.18 — 2026-11-15
 
 ### Sécurité

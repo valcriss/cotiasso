@@ -278,7 +278,7 @@ export class RecoveryProgressService {
         count(t."id") FILTER (WHERE r."status" = 'VALIDATED') AS reconciled
       FROM "FiscalYear" f
       JOIN "FinancialAccount" a ON a."openedOn" <= f."end" AND (a."archivedOn" IS NULL OR a."archivedOn" >= f."start")
-      LEFT JOIN "Transaction" t ON t."financialAccountId" = a."id" AND t."operationDate" BETWEEN f."start" AND f."end"
+      LEFT JOIN "Transaction" t ON t."financialAccountId" = a."id" AND t."replacedById" IS NULL AND t."operationDate" BETWEEN f."start" AND f."end"
       LEFT JOIN "Reconciliation" r ON r."id" = t."reconciliationId"
       WHERE f."id" = ANY(${yearIds}::uuid[])
       GROUP BY f."id", a."id"`;

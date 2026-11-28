@@ -57,8 +57,8 @@ export interface OverviewView {
 }
 
 /** Mouvements pas encore classés / classés mais pas enregistrés : mêmes critères pour « À faire » et pour la pastille du menu. */
-const UNCLASSIFIED_WHERE = { counterpartAccountId: null, transferOut: null, transferIn: null, matches: { none: { status: "ACTIVE" } } } as const;
-const TO_ACCOUNT_WHERE = { counterpartAccountId: { not: null }, transferOut: null, transferIn: null, matches: { none: { status: "ACTIVE" } } } as const;
+const UNCLASSIFIED_WHERE = { replacedById: null, counterpartAccountId: null, transferOut: null, transferIn: null, matches: { none: { status: "ACTIVE" } } } as const;
+const TO_ACCOUNT_WHERE = { replacedById: null, counterpartAccountId: { not: null }, transferOut: null, transferIn: null, matches: { none: { status: "ACTIVE" } } } as const;
 
 /** Nombre d'éléments qui attendent une action de la personne, par rubrique du menu (0 = rien à signaler ou pas de droit). */
 export interface MenuBadges {
@@ -178,7 +178,7 @@ export class OverviewService {
     let recent: OverviewView["recent"] = null;
     if (can("financial-accounts:view")) {
       const accounts = await this.prisma.financialAccount.findMany({ where: { archivedOn: null }, orderBy: { name: "asc" } });
-      const sums = await this.prisma.transaction.groupBy({ by: ["financialAccountId"], _sum: { amount: true } });
+      const sums = await this.prisma.transaction.groupBy({ by: ["financialAccountId"], where: { replacedById: null }, _sum: { amount: true } });
       const sumOf = new Map(sums.map((s) => [s.financialAccountId, s._sum.amount?.toString() ?? "0"]));
       const rows = accounts.map((a) => ({ id: a.id, name: a.name, balance: Money.parse(a.openingBalance.toString()).add(Money.parse(sumOf.get(a.id) ?? "0")) }));
       cash = {
@@ -189,7 +189,7 @@ export class OverviewService {
       const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
       const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
       const inMonth = await this.prisma.transaction.findMany({
-        where: { operationDate: { gte: from, lte: to }, transferOut: null, transferIn: null },
+        where: { replacedById: null, operationDate: { gte: from, lte: to }, transferOut: null, transferIn: null },
         select: { amount: true },
       });
       let received = Money.zero();
@@ -202,6 +202,7 @@ export class OverviewService {
       month = { from: day(from), to: day(to), received: received.toString(), spent: spent.toString() };
 
       const lastOnes = await this.prisma.transaction.findMany({
+        where: { replacedById: null },
         orderBy: [{ operationDate: "desc" }, { createdAt: "desc" }],
         take: 5,
         select: {

@@ -219,6 +219,7 @@ export class ImportsService {
               where: {
                 financialAccountId: accountId,
                 externalId: null,
+                replacedById: null,
                 amount: { in: [...new Set(valid.map((line) => line.amount!))] },
                 operationDate: {
                   gte: new Date(Date.parse(`${dates[0]}T00:00:00Z`) - MATCH_WINDOW_DAYS * 86_400_000),
@@ -411,7 +412,7 @@ export class ImportsService {
           } else {
             await tx.$queryRaw`SELECT id FROM "Transaction" WHERE id = ${target}::uuid FOR UPDATE`;
             const manual = await tx.transaction.findUnique({ where: { id: target! } });
-            if (!manual || manual.financialAccountId !== batch.financialAccountId || manual.externalId !== null) {
+            if (!manual || manual.financialAccountId !== batch.financialAccountId || manual.externalId !== null || manual.replacedById !== null) {
               throw new AccountingConflictError("Une saisie proposée n'est plus disponible (déjà rattachée ou supprimée). Relancez l'analyse.");
             }
             // La saisie garde ses données ; elle reçoit l'identifiant bancaire, une seule fois.

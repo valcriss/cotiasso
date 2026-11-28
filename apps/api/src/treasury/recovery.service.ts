@@ -174,6 +174,7 @@ export class RecoveryService {
     const transactions = await this.prisma.transaction.findMany({
       where: {
         financialAccountId: account.id,
+        replacedById: null,
         ...((input.from || input.to) && { operationDate: { ...(input.from && { gte: asDate(input.from) }), ...(input.to && { lte: asDate(input.to) }) } }),
       },
       include: {

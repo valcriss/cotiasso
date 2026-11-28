@@ -162,8 +162,8 @@ export class GrantFinanceService {
   async recordPayment(grantId: string, body: unknown, actorId: string): Promise<GrantFinance> {
     const input = parse(paymentInput, body);
     await this.requireGranted(grantId, "Seule une subvention accordée, pas encore clôturée, reçoit des versements.");
-    const tx = await this.prisma.transaction.findUnique({ where: { id: input.transactionId }, select: { id: true, amount: true } });
-    if (!tx) throw new AccountingNotFoundError("Transaction");
+    const tx = await this.prisma.transaction.findUnique({ where: { id: input.transactionId }, select: { id: true, amount: true, replacedById: true } });
+    if (!tx || tx.replacedById !== null) throw new AccountingNotFoundError("Transaction");
     if (tx.amount.lte(0)) throw new AccountingConflictError("Un versement de subvention se rattache à un encaissement (une somme reçue), pas à une dépense.");
     const rows = await this.prisma.$queryRaw<{ remaining: string }[]>`
       SELECT (t."amount" - transaction_allocated_total(t."id"))::text AS "remaining" FROM "Transaction" t WHERE t."id" = ${input.transactionId}::uuid`;
@@ -206,7 +206,7 @@ export class GrantFinanceService {
              (NOT EXISTS (SELECT 1 FROM "TreasuryMatch" m WHERE m."transactionId" = t."id" AND m."status" = 'ACTIVE')
              AND NOT EXISTS (SELECT 1 FROM "Transfer" tr WHERE tr."outTransactionId" = t."id" OR tr."inTransactionId" = t."id")) AS "canBook"
       FROM "Transaction" t JOIN "FinancialAccount" f ON f."id" = t."financialAccountId"
-      WHERE t."amount" > 0 AND t."amount" > transaction_allocated_total(t."id")
+      WHERE t."amount" > 0 AND t."amount" > transaction_allocated_total(t."id") AND t."replacedById" IS NULL
       ORDER BY t."operationDate" DESC, t."id" DESC
       LIMIT 50`;
     return rows.map((r) => ({

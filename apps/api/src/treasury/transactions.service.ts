@@ -203,6 +203,7 @@ const REFUSALS = [
   "identifiant bancaire",
   "liée à une écriture",
   "ne correspond",
+  "a été remplacé",
   "rapproch",
   "pointé",
 ];
@@ -226,6 +227,7 @@ export class TransactionsService {
     const rows = await this.prisma.transaction.findMany({
       where: {
         financialAccountId: accountId,
+        replacedById: null,
         ...((q.from || q.to) && { operationDate: { ...(q.from && { gte: asDate(q.from)! }), ...(q.to && { lte: asDate(q.to)! }) } }),
         ...(q.origin && { origin: q.origin }),
         ...(q.projectId && { projectId: q.projectId }),
@@ -282,6 +284,7 @@ export class TransactionsService {
     const rows = await this.prisma.transaction.findMany({
       where: {
         financialAccountId: accountId,
+        replacedById: null,
         counterpartAccountId: { not: null },
         counterpartAccount: { active: true },
         transferOut: null,
@@ -336,7 +339,7 @@ export class TransactionsService {
     const input = parse(acceptInput, body);
     await this.assertAccount(accountId);
     const ids = [...new Set(input.transactionIds)];
-    const rows = await this.prisma.transaction.findMany({ where: { id: { in: ids }, financialAccountId: accountId }, include });
+    const rows = await this.prisma.transaction.findMany({ where: { id: { in: ids }, financialAccountId: accountId, replacedById: null }, include });
     if (rows.length !== ids.length) {
       throw new AccountingConflictError("Certains mouvements n'appartiennent pas à ce compte : rien n'a été modifié.");
     }
@@ -404,7 +407,7 @@ export class TransactionsService {
     const updated = await this.prisma
       .$transaction(async (db) => {
         const result = await db.transaction.updateMany({
-          where: { id: { in: ids }, financialAccountId: accountId },
+          where: { id: { in: ids }, financialAccountId: accountId, replacedById: null },
           data: {
             ...(input.counterpartAccountId !== undefined && { counterpartAccountId: input.counterpartAccountId }),
             ...(input.projectId !== undefined && { projectId: input.projectId }),
@@ -430,7 +433,7 @@ export class TransactionsService {
   async update(id: string, body: unknown, actorId: string): Promise<TransactionView> {
     const { version, operationDate, valueDate, ...patch } = parse(transactionPatch, body);
     const current = await this.prisma.transaction.findUnique({ where: { id } });
-    if (!current) throw new AccountingNotFoundError("Transaction");
+    if (!current || current.replacedById !== null) throw new AccountingNotFoundError("Transaction");
     if (current.externalId !== null && (patch.amount !== undefined || operationDate !== undefined)) {
       throw new AccountingConflictError("Le montant et la date d'une transaction importée ou rattachée à un relevé ne changent pas : les données de la banque sont conservées.");
     }
@@ -461,7 +464,7 @@ export class TransactionsService {
 
   async remove(id: string, actorId: string): Promise<void> {
     const current = await this.prisma.transaction.findUnique({ where: { id } });
-    if (!current) throw new AccountingNotFoundError("Transaction");
+    if (!current || current.replacedById !== null) throw new AccountingNotFoundError("Transaction");
     if (current.origin !== "MANUAL" || current.externalId !== null) {
       throw new AccountingConflictError("Une transaction importée ou rattachée à un relevé ne se supprime pas.");
     }
@@ -471,7 +474,7 @@ export class TransactionsService {
 
   private async load(id: string): Promise<Loaded> {
     const row = await this.prisma.transaction.findUnique({ where: { id }, include });
-    if (!row) throw new AccountingNotFoundError("Transaction");
+    if (!row || row.replacedById !== null) throw new AccountingNotFoundError("Transaction");
     return row;
   }
 

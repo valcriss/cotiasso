@@ -255,7 +255,7 @@ export class FinancialAccountsService {
   private async balances(account: FinancialAccount): Promise<BalanceView> {
     const opening = money(account.openingBalance);
     const [sum] = await this.prisma.$queryRaw<{ total: string | null }[]>`
-      SELECT sum("amount")::text AS total FROM "Transaction" WHERE "financialAccountId" = ${account.id}::uuid`;
+      SELECT sum("amount")::text AS total FROM "Transaction" WHERE "financialAccountId" = ${account.id}::uuid AND "replacedById" IS NULL`;
     const computed = opening.add(money(sum?.total ?? "0"));
 
     const [ledger] = await this.prisma.$queryRaw<{ net: string | null }[]>`
@@ -271,7 +271,7 @@ export class FinancialAccountsService {
     if (statement) {
       const [upTo] = await this.prisma.$queryRaw<{ total: string | null }[]>`
         SELECT sum("amount")::text AS total FROM "Transaction"
-        WHERE "financialAccountId" = ${account.id}::uuid AND "operationDate" <= ${statement.periodEnd}`;
+        WHERE "financialAccountId" = ${account.id}::uuid AND "replacedById" IS NULL AND "operationDate" <= ${statement.periodEnd}`;
       const computedAtEnd = opening.add(money(upTo?.total ?? "0"));
       const closing = money(statement.closingBalance);
       lastStatement = {

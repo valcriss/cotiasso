@@ -249,7 +249,7 @@ export class OperationsService {
         transferIn: true,
       },
     });
-    if (!tx) throw new AccountingNotFoundError("Mouvement");
+    if (!tx || tx.replacedById !== null) throw new AccountingNotFoundError("Mouvement");
     const active = tx.matches[0];
     if (!active) throw new AccountingConflictError("Ce mouvement n'est pas encore enregistré dans les comptes : classez-le et enregistrez-le directement, il n'y a rien à corriger.");
     if (active.entry.status !== "POSTED") {
@@ -302,7 +302,7 @@ export class OperationsService {
         transferIn: true,
       },
     });
-    if (!tx) throw new AccountingNotFoundError("Mouvement");
+    if (!tx || tx.replacedById !== null) throw new AccountingNotFoundError("Mouvement");
     const active = tx.matches[0];
     if (!active) throw new AccountingConflictError("Ce mouvement n'est pas encore enregistré dans les comptes : classez-le et enregistrez-le directement avec le bon montant.");
     if (active.entry.status !== "POSTED") {
@@ -369,7 +369,7 @@ export class OperationsService {
       where: { id: transactionId },
       include: { financialAccount: true, matches: { where: { status: "ACTIVE" } }, transferOut: true, transferIn: true },
     });
-    if (!tx) throw new AccountingNotFoundError("Mouvement");
+    if (!tx || tx.replacedById !== null) throw new AccountingNotFoundError("Mouvement");
     if (tx.matches.length > 0) throw new AccountingConflictError("Ce mouvement est déjà enregistré dans les comptes (ou en brouillon).");
     if (tx.transferOut || tx.transferIn) throw new AccountingConflictError("Ce mouvement fait partie d'un virement entre vos comptes : il s'enregistre avec le virement.");
     if (tx.financialAccount.archivedOn) throw new AccountingConflictError("Ce compte est archivé.");
@@ -454,6 +454,7 @@ export class OperationsService {
     const rows = await this.prisma.transaction.findMany({
       where: {
         financialAccountId: accountId,
+        replacedById: null,
         ...(input.transactionIds ? { id: { in: input.transactionIds } } : { counterpartAccountId: { not: null }, matches: { none: { status: "ACTIVE" } }, transferOut: null, transferIn: null }),
       },
       include: { financialAccount: true, counterpartAccount: true, matches: { where: { status: "ACTIVE" } }, transferOut: true, transferIn: true },

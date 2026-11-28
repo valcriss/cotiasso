@@ -12,6 +12,7 @@ import { RecoveryProgressService } from "./recovery-progress.service.js";
 import { RecoveryService } from "./recovery.service.js";
 import { ReconciliationsService } from "./reconciliations.service.js";
 import { TransactionLinksService } from "./transaction-links.service.js";
+import { TransactionReplacementService } from "./transaction-replacement.service.js";
 import { TransactionsService } from "./transactions.service.js";
 import { TransfersService } from "./transfers.service.js";
 import { TreasuryController } from "./treasury.controller.js";
@@ -19,7 +20,7 @@ import { TreasuryController } from "./treasury.controller.js";
 @Module({
   imports: [PrismaModule, AuditModule, AuthzModule, AccountingModule, DocumentsModule],
   controllers: [TreasuryController, RecoveryController, RecoveryProgressController],
-  providers: [FinancialAccountsService, TransactionsService, ImportsService, TransactionLinksService, TransfersService, ReconciliationsService, RecoveryService, RecoveryProgressService],
+  providers: [FinancialAccountsService, TransactionsService, ImportsService, TransactionLinksService, TransactionReplacementService, TransfersService, ReconciliationsService, RecoveryService, RecoveryProgressService],
   exports: [FinancialAccountsService, TransactionsService],
 })
 export class TreasuryModule {}
