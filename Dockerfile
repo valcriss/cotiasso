@@ -70,12 +70,16 @@ FROM ${NODE_RUNTIME_IMAGE} AS migrate
 ENV NODE_ENV=production
 WORKDIR /app
 COPY apps/api/package.json /tmp/api-package.json
+COPY package.json /tmp/root-package.json
+# Cette installation n’utilise pas package-lock.json : les `overrides` du dépôt (versions corrigées de dépendances
+# indirectes) y sont recopiés, sinon l’image garderait les versions vulnérables.
 # Alpine (comme l’API) : bien moins de CVE que Debian ; openssl est requis par le moteur de schéma de Prisma.
 # npm sert à installer le CLI puis est retiré (ses dépendances internes sont signalées par les scanners).
 RUN apk upgrade --no-cache && apk add --no-cache openssl \
     && PRISMA_VERSION="$(node -p "require('/tmp/api-package.json').devDependencies.prisma")" \
+    && node -e "require('node:fs').writeFileSync('package.json', JSON.stringify({ private: true, overrides: require('/tmp/root-package.json').overrides }))" \
     && npm install --no-save --no-audit --no-fund --omit=dev "prisma@${PRISMA_VERSION}" dotenv@18.0.9 \
-    && npm cache clean --force && rm /tmp/api-package.json \
+    && npm cache clean --force && rm /tmp/api-package.json /tmp/root-package.json \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
     && chown -R node:node /app
 COPY --from=build --chown=node:node /app/apps/api/prisma ./prisma
